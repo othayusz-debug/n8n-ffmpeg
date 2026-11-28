@@ -14,9 +14,11 @@ COPY --from=ffmpeg_source /ffprobe /usr/local/bin/
 RUN chmod +x /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
 
 # Patch bug - resource:workflow sem versionId quebra addScopes
-# Localiza o arquivo onde estiver; aplica só se o trecho existir e valida o resultado.
+# Procura o trecho em qualquer .js do n8n, aplica se achar e registra o resultado no log.
 RUN set -e; \
-    FILES=$(grep -rl --include=role.service.js "'triggerCount' in entity;" /usr/local/lib/node_modules 2>/dev/null || true); \
+    echo "== role.service.js encontrados:"; \
+    find /usr/local /opt /app /home -name 'role.service.js' 2>/dev/null || true; \
+    FILES=$(find /usr/local /opt /app /home -type f -name '*.js' 2>/dev/null | xargs -r grep -l "'triggerCount' in entity;" 2>/dev/null || true); \
     if [ -n "$FILES" ]; then \
       for f in $FILES; do \
         sed -i "s/const isWorkflow = 'versionId' in entity || 'activeVersionId' in entity || 'triggerCount' in entity;/const isWorkflow = 'versionId' in entity || 'activeVersionId' in entity || 'triggerCount' in entity || entity.resource === 'workflow';/" "$f"; \
