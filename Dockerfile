@@ -2,7 +2,7 @@
 FROM mwader/static-ffmpeg:latest AS ffmpeg_source
 
 # Estágio 2: A imagem do n8n
-FROM n8nio/n8n:latest 
+FROM n8nio/n8n:latest
 
 USER root
 
@@ -14,6 +14,17 @@ COPY --from=ffmpeg_source /ffprobe /usr/local/bin/
 RUN chmod +x /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
 
 # Patch bug - resource:workflow sem versionId quebra addScopes
-RUN sed -i "s/const isWorkflow = 'versionId' in entity || 'activeVersionId' in entity || 'triggerCount' in entity;/const isWorkflow = 'versionId' in entity || 'activeVersionId' in entity || 'triggerCount' in entity || entity.resource === 'workflow';/" /usr/local/lib/node_modules/n8n/dist/services/role.service.js
+# Localiza o arquivo onde estiver; aplica só se o trecho existir e valida o resultado.
+RUN set -e; \
+    FILES=$(grep -rl --include=role.service.js "'triggerCount' in entity;" /usr/local/lib/node_modules 2>/dev/null || true); \
+    if [ -n "$FILES" ]; then \
+      for f in $FILES; do \
+        sed -i "s/const isWorkflow = 'versionId' in entity || 'activeVersionId' in entity || 'triggerCount' in entity;/const isWorkflow = 'versionId' in entity || 'activeVersionId' in entity || 'triggerCount' in entity || entity.resource === 'workflow';/" "$f"; \
+        grep -q "entity.resource === 'workflow'" "$f"; \
+        echo "PATCH APLICADO: $f"; \
+      done; \
+    else \
+      echo "PATCH IGNORADO: trecho nao encontrado nesta versao do n8n"; \
+    fi
 
 USER node
